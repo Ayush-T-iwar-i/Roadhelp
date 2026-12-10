@@ -1,0 +1,12 @@
+import http from 'node:http';
+import app from './app.js';
+import { env, assertEnv } from './config/env.js';
+import { connectDb } from './config/db.js';
+import { initSockets } from './sockets/index.js';
+import { expirePending } from './services/expiry.js';
+assertEnv();
+await connectDb();
+const server = http.createServer(app);
+initSockets(server);
+setInterval(() => expirePending().catch((e) => console.error(JSON.stringify({ level: 'error', msg: 'expiry failed', err: e.message }))), 60000).unref();
+server.listen(env.port, () => console.log(`RoadRescue API + Socket.IO on :${env.port}`));
