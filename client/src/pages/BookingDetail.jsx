@@ -6,12 +6,13 @@ import { useAuth } from '../context/AuthContext';
 import MapView from '../components/MapView';
 import StatusBadge from '../components/StatusBadge';
 import TopBar from '../components/TopBar';
+import { useLang } from '../i18n';
 
 const LIVE = ['accepted', 'on_the_way', 'arrived', 'in_progress'];
-const NEXT_STEP = { accepted: ['on_the_way', 'Nikal gaya (On the way)'], on_the_way: ['arrived', 'Pahunch gaya'], arrived: ['in_progress', 'Service shuru'], in_progress: ['completed', 'Service complete'] };
-const btn = 'rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:opacity-60';
+const NEXT_STEP = { accepted: 'on_the_way', on_the_way: 'arrived', arrived: 'in_progress', in_progress: 'completed' };
 
 export default function BookingDetail() {
+  const { t } = useLang();
   const { id } = useParams();
   const { user } = useAuth();
   const isMech = user.role === 'mechanic';
@@ -49,48 +50,48 @@ export default function BookingDetail() {
   // Mechanic: share REAL device GPS while the job is live
   useEffect(() => {
     if (!live || !isMech) return undefined;
-    if (!navigator.geolocation) { setShareErr('Is browser me GPS support nahi hai.'); return undefined; }
+    if (!navigator.geolocation) { setShareErr('gpsUnsupported'); return undefined; }
     let last = 0;
     const w = navigator.geolocation.watchPosition((p) => {
       const now = Date.now(); if (now - last < 3000) return; last = now;
       const loc = { lat: p.coords.latitude, lng: p.coords.longitude };
       setMech(loc); setShareErr('');
       getSocket().emit('mechanic:location', { bookingId: id, ...loc });
-    }, () => setShareErr('Location permission do, tabhi customer aapko track kar payega.'), { enableHighAccuracy: true });
+    }, () => setShareErr('gpsDenied'), { enableHighAccuracy: true });
     return () => navigator.geolocation.clearWatch(w);
   }, [live, isMech, id]);
 
   const act = async (fn) => { setBusy(true); setErr(''); try { await fn(); await load(); } catch (e) { setErr(errMsg(e)); } finally { setBusy(false); setConfirmCancel(false); } };
-  if (!b) return <main className="mx-auto max-w-2xl space-y-4 p-4"><TopBar title="Booking" />{err ? <p role="alert" className="text-red-500">{err}</p> : <p>Loading…</p>}</main>;
+  if (!b) return <main className="mx-auto max-w-2xl space-y-4 p-4"><TopBar title={t('bookingDetails')} />{err ? <p role="alert" className="text-red-600">{err}</p> : <p>{t('loading')}</p>}</main>;
   const other = isMech ? b.customer : b.mechanic;
   const canCancel = ['pending', 'accepted', 'on_the_way', 'arrived'].includes(b.status) && (!isMech || b.status !== 'pending');
   return (
     <main className="mx-auto max-w-3xl space-y-4 p-4">
-      <TopBar title="Booking details" />
+      <TopBar title={t('bookingDetails')} />
       <div className="flex items-center justify-between"><StatusBadge status={b.status} /><span className="text-xs text-slate-500">{new Date(b.createdAt).toLocaleString()}</span></div>
-      <section className="space-y-1 rounded-xl border border-slate-200 bg-white p-4 text-sm dark:border-slate-700 dark:bg-slate-800">
-        <p><b>{isMech ? 'Customer' : 'Mechanic'}:</b> {other?.name}{b.businessName && !isMech ? ` (${b.businessName})` : ''}</p>
-        {other?.phone && <p><b>Phone:</b> <a className="underline" href={`tel:${other.phone}`}>{other.phone}</a></p>}
-        <p><b>Problem:</b> {b.issue}</p>
-        {isMech && b.status === 'pending' && <p className="text-xs text-amber-600">Exact location accept karne ke baad dikhegi.</p>}
-        {isMech && live && <a className="inline-block underline" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/dir/?api=1&destination=${b.location.lat},${b.location.lng}`}>Navigate in Google Maps</a>}
+      <section className="card space-y-1 text-sm">
+        <p><b>{t(isMech ? 'role.customer' : 'role.mechanic')}:</b> {other?.name}{b.businessName && !isMech ? ` (${b.businessName})` : ''}</p>
+        {other?.phone && <p><b>{t('phone')}:</b> <a className="underline" href={`tel:${other.phone}`}>{other.phone}</a></p>}
+        <p><b>{t('problem')}:</b> {b.issue}</p>
+        {isMech && b.status === 'pending' && <p className="text-xs text-amber-600">{t('exactAfterAccept')}</p>}
+        {isMech && live && <a className="link inline-block" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/dir/?api=1&destination=${b.location.lat},${b.location.lng}`}>{t('navigate')}</a>}
       </section>
-      {err && <p role="alert" className="text-sm text-red-500">{err}</p>}
-      {shareErr && <p role="alert" className="text-sm text-red-500">{shareErr}</p>}
-      {live && !isMech && !mech && <p className="text-sm">Mechanic ki live location ka intezar…</p>}
-      {live && mech?.at && <p className="text-xs text-slate-500">Last update: {new Date(mech.at).toLocaleTimeString()}</p>}
+      {err && <p role="alert" className="text-sm text-red-600">{err}</p>}
+      {shareErr && <p role="alert" className="text-sm text-red-600">{t(shareErr)}</p>}
+      {live && !isMech && !mech && <p className="text-sm">{t('waitingLive')}</p>}
+      {live && mech?.at && <p className="text-xs text-slate-500">{t('lastUpdate', { time: new Date(mech.at).toLocaleTimeString() })}</p>}
       <MapView center={b.location} mechanics={[]} live={live ? mech : null} showRadius={false} />
       <div className="flex flex-wrap gap-2">
         {isMech && b.status === 'pending' && (<>
-          <button disabled={busy} onClick={() => act(() => api.post(`/requests/${id}/accept`))} className={`${btn} bg-green-600`}>Accept</button>
-          <button disabled={busy} onClick={() => act(() => api.post(`/requests/${id}/reject`))} className={`${btn} bg-slate-600`}>Reject</button></>)}
-        {isMech && NEXT_STEP[b.status] && <button disabled={busy} onClick={() => act(() => api.patch(`/bookings/${id}/status`, { status: NEXT_STEP[b.status][0] }))} className={`${btn} bg-orange-600`}>{NEXT_STEP[b.status][1]}</button>}
-        {canCancel && !confirmCancel && <button onClick={() => setConfirmCancel(true)} className="rounded-lg border border-red-500 px-4 py-2 text-sm text-red-600">Cancel booking</button>}
-        {confirmCancel && (<span className="flex items-center gap-2 text-sm">Pakka cancel karna hai?
-          <button disabled={busy} onClick={() => act(() => api.post(`/requests/${id}/cancel`))} className={`${btn} bg-red-600`}>Haan, cancel</button>
-          <button onClick={() => setConfirmCancel(false)} className="rounded-lg border px-3 py-2">Nahi</button></span>)}
+          <button disabled={busy} onClick={() => act(() => api.post(`/requests/${id}/accept`))} className="btn btn-primary">{t('accept')}</button>
+          <button disabled={busy} onClick={() => act(() => api.post(`/requests/${id}/reject`))} className="btn btn-muted">{t('reject')}</button></>)}
+        {isMech && NEXT_STEP[b.status] && <button disabled={busy} onClick={() => act(() => api.patch(`/bookings/${id}/status`, { status: NEXT_STEP[b.status] }))} className="btn btn-primary">{t(`step.${NEXT_STEP[b.status]}`)}</button>}
+        {canCancel && !confirmCancel && <button onClick={() => setConfirmCancel(true)} className="btn border border-red-500 text-red-600">{t('cancelBooking')}</button>}
+        {confirmCancel && (<span className="flex items-center gap-2 text-sm">{t('confirmCancel')}
+          <button disabled={busy} onClick={() => act(() => api.post(`/requests/${id}/cancel`))} className="btn btn-danger">{t('yesCancel')}</button>
+          <button onClick={() => setConfirmCancel(false)} className="btn btn-muted">{t('no')}</button></span>)}
       </div>
-      {b.status === 'completed' && <p className="text-sm">Service complete ho gayi. (Payment aur review Phase 7 me aayenge.)</p>}
+      {b.status === 'completed' && <p className="text-sm">{t('doneNote')}</p>}
     </main>
   );
 }

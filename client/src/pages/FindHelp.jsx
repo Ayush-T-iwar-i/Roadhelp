@@ -8,11 +8,14 @@ import MapView from '../components/MapView';
 import LocationSearch from '../components/LocationSearch';
 import ProviderCard from '../components/ProviderCard';
 import TopBar from '../components/TopBar';
+import { useLang } from '../i18n';
+import { catName } from '../i18n';
 
 const VEHICLES = ['motorcycle', 'scooter', 'car', 'suv', 'commercial', 'other'];
-const sel = 'rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-800';
+const sel = 'input !w-auto';
 
 export default function FindHelp() {
+  const { t } = useLang();
   const nav = useNavigate();
   const [pos, setPos] = useState(null);
   const [accuracy, setAccuracy] = useState(null);
@@ -55,51 +58,51 @@ export default function FindHelp() {
 
   return (
     <main className="mx-auto max-w-6xl space-y-4 p-4">
-      <TopBar title="Find Roadside Assistance" />
+      <TopBar title={t('findRoadside')} />
       <div className="flex flex-wrap items-start gap-2">
-        <button onClick={() => locate(choose)} disabled={locating} className="flex items-center gap-2 rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">
-          <LocateFixed size={16} />{locating ? 'Locating…' : 'Use my location'}</button>
+        <button onClick={() => locate(choose)} disabled={locating} className="btn btn-primary">
+          <LocateFixed size={16} />{locating ? t('locating') : t('useLocation')}</button>
         <LocationSearch onSelect={(p) => choose(p)} />
       </div>
-      {gpsError && <p role="alert" className="text-sm text-red-500">{gpsError}</p>}
+      {gpsError && <p role="alert" className="text-sm text-red-600">{t(gpsError)}</p>}
       <p className="text-xs text-slate-500 dark:text-slate-400">
-        {pos ? `Selected: ${pos.lat.toFixed(5)}, ${pos.lng.toFixed(5)}${accuracy ? ` (±${Math.round(accuracy)} m)` : ''} — map par click karke badal sakte ho` : 'GPS button dabao, jagah search karo, ya map par click karke apni jagah chuno.'}</p>
+        {pos ? t('selected', { pos: `${pos.lat.toFixed(5)}, ${pos.lng.toFixed(5)}${accuracy ? ` (±${Math.round(accuracy)} m)` : ''}` }) : t('choosePrompt')}</p>
       <div className="flex flex-wrap items-center gap-3">
-        <label className="flex items-center gap-2 text-sm">Radius: <b>{radius} km</b>
-          <input type="range" min="2" max="5" step="0.5" value={radius} onChange={(e) => setRadius(Number(e.target.value))} /></label>
+        <label className="flex items-center gap-2 text-sm">{t('radius')}: <b>{radius} km</b>
+          <input className="accent-brand-600" type="range" min="2" max="5" step="0.5" value={radius} onChange={(e) => setRadius(Number(e.target.value))} /></label>
         <select className={sel} value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Service category">
-          <option value="">All services</option>{categories.map((c) => <option key={c._id} value={c.slug}>{c.name}</option>)}</select>
+          <option value="">{t('allServices')}</option>{categories.map((c) => <option key={c._id} value={c.slug}>{catName(c.slug, c.name)}</option>)}</select>
         <select className={sel} value={vehicleType} onChange={(e) => setVehicleType(e.target.value)} aria-label="Vehicle type">
-          <option value="">Any vehicle</option>{VEHICLES.map((v) => <option key={v} value={v}>{v}</option>)}</select>
+          <option value="">{t('anyVehicle')}</option>{VEHICLES.map((v) => <option key={v} value={v}>{t(`veh.${v}`)}</option>)}</select>
       </div>
 
       {target && (
-        <form onSubmit={sendRequest} className="space-y-2 rounded-xl border border-orange-300 bg-white p-4 dark:bg-slate-800">
-          <p className="text-sm font-semibold">Request to {target.businessName} ({target.distanceKm} km)</p>
-          <textarea required minLength={5} maxLength={500} value={issue} onChange={(e) => setIssue(e.target.value)} placeholder="Gaadi me kya problem hai? (e.g. puncture, start nahi ho rahi)"
-            className="w-full rounded-lg border border-slate-300 bg-white p-2 text-sm dark:border-slate-600 dark:bg-slate-900" rows={3} />
-          {reqError && <p role="alert" className="text-sm text-red-500">{reqError}</p>}
+        <form onSubmit={sendRequest} className="card space-y-2 !border-brand-500">
+          <p className="text-sm font-semibold">{t('requestTo', { name: target.businessName, km: target.distanceKm })}</p>
+          <textarea required minLength={5} maxLength={500} value={issue} onChange={(e) => setIssue(e.target.value)} placeholder={t('issuePlaceholder')}
+            className="input" rows={3} />
+          {reqError && <p role="alert" className="text-sm text-red-600">{reqError}</p>}
           <div className="flex gap-2">
-            <button disabled={sending} className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">{sending ? 'Sending…' : 'Send request'}</button>
-            <button type="button" onClick={() => { setTarget(null); setReqError(''); }} className="rounded-lg border px-4 py-2 text-sm dark:border-slate-600">Cancel</button>
+            <button disabled={sending} className="btn btn-primary">{sending ? t('sending') : t('send')}</button>
+            <button type="button" onClick={() => { setTarget(null); setReqError(''); }} className="btn btn-muted">{t('cancel')}</button>
           </div>
         </form>
       )}
 
       <div className="flex gap-2 md:hidden">
         {['map', 'list'].map((v) => (
-          <button key={v} onClick={() => setView(v)} className={`flex-1 rounded-lg border py-2 text-sm ${view === v ? 'bg-orange-600 text-white' : 'dark:border-slate-600'}`}>
-            {v === 'map' ? 'Map' : `List (${results.length})`}</button>))}
+          <button key={v} onClick={() => setView(v)} className={`flex-1 rounded-lg border py-2 text-sm ${view === v ? 'bg-brand-600 text-white' : 'border-slate-300 dark:border-slate-600'}`}>
+            {v === 'map' ? t('map') : `${t('list')} (${results.length})`}</button>))}
       </div>
       <div className="grid gap-4 md:grid-cols-2">
         <div className={view === 'map' ? 'block' : 'hidden md:block'}>
           <MapView center={pos} radiusKm={radius} mechanics={results} onPick={(p) => choose(p)} visible={view === 'map'} />
         </div>
         <div className={`space-y-3 ${view === 'list' ? 'block' : 'hidden md:block'}`}>
-          {!pos && <p className="rounded-xl border border-dashed p-6 text-center text-sm">Pehle apni location set karo.</p>}
-          {loading && <p className="text-sm">Searching…</p>}
-          {error && <p role="alert" className="text-sm text-red-500">{error}</p>}
-          {pos && !loading && !error && results.length === 0 && <p className="rounded-xl border border-dashed p-6 text-center text-sm">{radius} km me abhi koi verified mechanic online nahi hai. Radius badhao ya filter hatao.</p>}
+          {!pos && <p className="empty">{t('setLocationFirst')}</p>}
+          {loading && <p className="text-sm">{t('searching')}</p>}
+          {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+          {pos && !loading && !error && results.length === 0 && <p className="empty">{t('noneNearby', { km: radius })}</p>}
           {results.map((m) => <ProviderCard key={m.id} m={m} catNames={catNames} onRequest={(x) => { setTarget(x); setIssue(''); }} />)}
         </div>
       </div>

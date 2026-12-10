@@ -7,11 +7,12 @@ import App from './App';
 import { ThemeProvider } from './context/ThemeContext';
 import { AuthProvider } from './context/AuthContext';
 import Toaster from './components/Toaster';
+import { LanguageProvider } from './i18n';
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <BrowserRouter>
-      <ThemeProvider><AuthProvider><App /><Toaster /></AuthProvider></ThemeProvider>
+      <LanguageProvider><ThemeProvider><AuthProvider><App /><Toaster /></AuthProvider></ThemeProvider></LanguageProvider>
     </BrowserRouter>
   </StrictMode>,
 );

@@ -5,7 +5,9 @@ import { getSocket } from '../services/socket';
 import { useAuth } from '../context/AuthContext';
 import StatusBadge from '../components/StatusBadge';
 import TopBar from '../components/TopBar';
+import { useLang } from '../i18n';
 export default function Bookings() {
+  const { t } = useLang();
   const { user } = useAuth();
   const [items, setItems] = useState([]);
   const [err, setErr] = useState('');
@@ -18,12 +20,12 @@ export default function Bookings() {
   }, [load]);
   return (
     <main className="mx-auto max-w-2xl space-y-4 p-4">
-      <TopBar title="My bookings" />
-      {loading && <p className="text-sm">Loading…</p>}
-      {err && <p role="alert" className="text-sm text-red-500">{err}</p>}
-      {!loading && !err && items.length === 0 && <p className="rounded-xl border border-dashed p-6 text-center text-sm">Abhi koi booking nahi hai.</p>}
+      <TopBar title={t('myBookings')} />
+      {loading && <p className="text-sm">{t('loading')}</p>}
+      {err && <p role="alert" className="text-sm text-red-600">{err}</p>}
+      {!loading && !err && items.length === 0 && <p className="empty">{t('noBookings')}</p>}
       {items.map((b) => (
-        <Link key={b.id} to={`/booking/${b.id}`} className="block rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800">
+        <Link key={b.id} to={`/booking/${b.id}`} className="card block hover:border-brand-500">
           <div className="flex items-center justify-between gap-2">
             <b>{user.role === 'mechanic' ? b.customer?.name : b.businessName}</b><StatusBadge status={b.status} />
           </div>

@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import api, { setToken, refreshSession } from '../services/api';
 import { getSocket, closeSocket } from '../services/socket';
+import { t, has } from '../i18n';
 const Ctx = createContext(null);
 export const useAuth = () => useContext(Ctx);
 
@@ -16,7 +17,7 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     if (!user) { closeSocket(); return undefined; }
     const s = getSocket(); s.connect();
-    const h = (n) => window.dispatchEvent(new CustomEvent('rr:toast', { detail: n.message }));
+    const h = (n) => window.dispatchEvent(new CustomEvent('rr:toast', { detail: has(`notif.${n.type}`) ? t(`notif.${n.type}`) : n.message }));
     s.on('notification', h);
     return () => { s.off('notification', h); };
   }, [user?.id]); // eslint-disable-line

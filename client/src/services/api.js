@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { t, has } from '../i18n';
 let accessToken = null;
 export const setToken = (t) => { accessToken = t; };
 export const getToken = () => accessToken;
@@ -18,5 +19,12 @@ api.interceptors.response.use((r) => r, async (err) => {
   }
   return Promise.reject(err);
 });
-export const errMsg = (e) => e.response?.data?.message || 'Network error. Please try again.';
+export const errMsg = (e) => {
+  const r = e.response;
+  if (!r) return t('err.NETWORK');
+  if (r.status >= 500) return t('err.SERVER');
+  if (r.status === 429) return t('err.THROTTLED');
+  const key = `err.${r.data?.code}`;
+  return has(key) ? t(key) : r.data?.message || t('err.SERVER');
+};
 export default api;

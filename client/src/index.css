@@ -1,3 +1,36 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
-body { @apply bg-slate-50 text-slate-900 dark:bg-slate-900 dark:text-slate-100; }
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", "Noto Sans Devanagari", "Noto Sans Bengali", "Noto Sans Tamil", system-ui, sans-serif;
+  --color-brand-50: #eef6f0;
+  --color-brand-100: #d9ecdf;
+  --color-brand-500: #3f8f5f;
+  --color-brand-600: #2f7a4d;
+  --color-brand-700: #25623e;
+  /* warm, soft neutrals instead of the default blue-grey */
+  --color-slate-50: #f8f9f4;
+  --color-slate-100: #f0f2ea;
+  --color-slate-200: #e3e7da;
+  --color-slate-300: #cfd5c4;
+  --color-slate-400: #9ca593;
+  --color-slate-500: #6b7564;
+  --color-slate-600: #4d5648;
+  --color-slate-700: #374035;
+  --color-slate-800: #232a23;
+  --color-slate-900: #171c18;
+}
+
+body { @apply bg-slate-50 font-sans text-slate-800 antialiased dark:bg-slate-900 dark:text-slate-100; }
+
+@layer components {
+  .card { @apply rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-800; }
+  .empty { @apply rounded-2xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500 dark:border-slate-600; }
+  .input { @apply w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100 dark:border-slate-600 dark:bg-slate-800; }
+  .btn { @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition disabled:cursor-default disabled:opacity-60; }
+  .btn-primary { @apply bg-brand-600 text-white hover:bg-brand-700; }
+  .btn-muted { @apply border border-slate-300 hover:bg-slate-100 dark:border-slate-600 dark:hover:bg-slate-700; }
+  .btn-danger { @apply bg-red-600 text-white hover:bg-red-700; }
+  .link { @apply font-medium text-brand-700 hover:underline dark:text-brand-100; }
+  .error { @apply text-sm text-red-600; }
+}

@@ -8,9 +8,12 @@ import Bookings from './pages/Bookings';
 import BookingDetail from './pages/BookingDetail';
 import MechanicHome from './pages/MechanicHome';
 import AdminMechanics from './pages/AdminMechanics';
+import MechanicHeartbeat from './components/MechanicHeartbeat';
 
 export default function App() {
   return (
+    <>
+    <MechanicHeartbeat />
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
@@ -24,5 +27,6 @@ export default function App() {
       <Route element={<ProtectedRoute roles={['admin', 'super_admin']} />}><Route path="/admin" element={<AdminMechanics />} /></Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </>
   );
 }
