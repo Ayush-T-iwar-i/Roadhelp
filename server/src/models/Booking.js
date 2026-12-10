@@ -14,7 +14,7 @@ export const statesBefore = (to) => Object.entries(NEXT).filter(([, v]) => v.inc
 
 const s = new mongoose.Schema({
   customer: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-  mechanicUser: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+  mechanicUser: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   mechanic: { type: mongoose.Schema.Types.ObjectId, ref: 'MechanicProfile', required: true },
   vehicle: { type: mongoose.Schema.Types.ObjectId, ref: 'Vehicle' },
   category: String,
@@ -30,9 +30,12 @@ const s = new mongoose.Schema({
   history: [{ _id: false, status: String, at: Date }],
 }, { timestamps: true });
 
-// Customer ki bookings list ke liye normal index (alag naam)
+// Index for the customer's booking history
 s.index({ customer: 1, createdAt: -1 }, { name: 'customer_history' });
-// DB-level guarantee: ek customer ki sirf ONE active booking ho sakti hai
+// DB-level guarantee: a customer can have only ONE active booking
 s.index({ customer: 1 }, { name: 'one_active_booking_per_customer', unique: true, partialFilterExpression: { status: { $in: ACTIVE } } });
+s.index({ mechanicUser: 1, createdAt: -1 }, { name: 'mechanic_history' });
+// DB-level guarantee: a mechanic can work on only ONE accepted job at a time
+s.index({ mechanicUser: 1 }, { name: 'one_live_job_per_mechanic', unique: true, partialFilterExpression: { status: { $in: LIVE } } });
 
 export const Booking = mongoose.model('Booking', s);

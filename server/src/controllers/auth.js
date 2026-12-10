@@ -33,7 +33,7 @@ export async function refresh(req, res) {
   const token = req.cookies?.[COOKIE];
   if (!token) throw new ApiError(401, 'No session', 'UNAUTHENTICATED');
   const h = sha(token);
-  const user = await User.findOneAndUpdate({ 'refreshTokens.tokenHash': h, 'refreshTokens.expiresAt': { $gt: new Date() } }, { $pull: { refreshTokens: { tokenHash: h } } }); // rotation: old token is consumed atomically
+  const user = await User.findOneAndUpdate({ refreshTokens: { $elemMatch: { tokenHash: h, expiresAt: { $gt: new Date() } } } }, { $pull: { refreshTokens: { tokenHash: h } } }); // rotation: old token is consumed atomically
   if (!user || user.status !== 'active') { res.clearCookie(COOKIE, cookieOpts()); throw new ApiError(401, 'Session expired', 'TOKEN_INVALID'); }
   res.json({ success: true, data: { accessToken: await issue(user, res) } });
 }

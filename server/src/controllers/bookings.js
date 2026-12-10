@@ -9,8 +9,8 @@ import { emitToUser } from '../sockets/io.js';
 import { requestSchema, statusSchema, bookingListSchema } from '../validators/index.js';
 
 const POPULATE = [{ path: 'customer', select: 'name phone' }, { path: 'mechanicUser', select: 'name phone' }, { path: 'mechanic', select: 'businessName' }];
-const MSG = { accepted: 'Mechanic ne aapki request accept kar li', rejected: 'Mechanic ne request reject kar di', cancelled: 'Booking cancel ho gayi',
-  on_the_way: 'Mechanic aapke paas aane ke liye nikal gaya', arrived: 'Mechanic pahunch gaya', in_progress: 'Service shuru ho gayi', completed: 'Service complete ho gayi' };
+const MSG = { accepted: 'The mechanic accepted your request', rejected: 'The mechanic rejected your request', cancelled: 'The booking was cancelled',
+  on_the_way: 'The mechanic is on the way', arrived: 'The mechanic has arrived', in_progress: 'The service has started', completed: 'The service is complete' };
 
 // Role-aware view: precise customer location/phone are revealed to the mechanic only after acceptance.
 function view(b, uid) {
@@ -33,10 +33,16 @@ const load = (id, uid) => Booking.findOne({ _id: id, ...party(uid) }).populate(P
 
 // Atomic transition: the DB update itself checks the current status, so two actors can never both succeed.
 async function move(id, partyFilter, to, actorId, extraWhere = {}) {
-  const b = await Booking.findOneAndUpdate({ _id: id, ...partyFilter, ...extraWhere, status: { $in: statesBefore(to) } },
-    { $set: { status: to }, $push: { history: { status: to, at: new Date() } } }, { new: true }).populate(POPULATE);
+  let b;
+  try {
+    b = await Booking.findOneAndUpdate({ _id: id, ...partyFilter, ...extraWhere, status: { $in: statesBefore(to) } },
+      { $set: { status: to }, $push: { history: { status: to, at: new Date() } } }, { new: true }).populate(POPULATE);
+  } catch (e) {
+    if (e.code === 11000) throw new ApiError(409, 'Finish your current job before accepting another', 'MECHANIC_BUSY');
+    throw e;
+  }
   if (!b) {
-    if (await Booking.exists({ _id: id, ...partyFilter })) throw new ApiError(409, 'Ab ye action possible nahi (status badal chuka hai ya request expire ho gayi)', 'INVALID_TRANSITION');
+    if (await Booking.exists({ _id: id, ...partyFilter })) throw new ApiError(409, 'This action is no longer possible (the status changed or the request expired)', 'INVALID_TRANSITION');
     throw new ApiError(404, 'Booking not found');
   }
   const other = b.customer._id.equals(actorId) ? b.mechanicUser._id : b.customer._id;
@@ -50,15 +56,19 @@ export async function create(req, res) {
   const d = requestSchema.parse(req.body);
   await expirePending({ customer: req.user._id });
   const mech = await MechanicProfile.findOne({ _id: d.mechanicId, isVerified: true, isOnline: true, isAvailable: true });
-  if (!mech?.location?.coordinates) throw new ApiError(409, 'Mechanic abhi available nahi hai', 'MECHANIC_UNAVAILABLE');
-  if (String(mech.user) === req.user.id) throw new ApiError(400, 'Apne aap ko book nahi kar sakte');
+  if (!mech?.location?.coordinates) throw new ApiError(409, 'This mechanic is not available right now', 'MECHANIC_UNAVAILABLE');
+  if (String(mech.user) === req.user.id) throw new ApiError(400, 'You cannot book yourself', 'SELF_BOOKING');
+  if (await Booking.exists({ mechanicUser: mech.user, status: { $in: LIVE } })) throw new ApiError(409, 'This mechanic is busy with another job', 'MECHANIC_UNAVAILABLE');
   const [mlng, mlat] = mech.location.coordinates;
-  if (distanceKm(d.lat, d.lng, mlat, mlng) > RADIUS.MAX_KM) throw new ApiError(400, 'Mechanic 5 km radius ke bahar hai', 'OUT_OF_RANGE');
+  if (distanceKm(d.lat, d.lng, roundCoord(mlat), roundCoord(mlng)) > RADIUS.MAX_KM) throw new ApiError(400, 'The mechanic is outside the 5 km radius', 'OUT_OF_RANGE');
   if (d.vehicleId && !(await Vehicle.exists({ _id: d.vehicleId, owner: req.user.id, deletedAt: null }))) throw new ApiError(404, 'Vehicle not found');
   const b = await Booking.create({ customer: req.user.id, mechanicUser: mech.user, mechanic: mech._id, vehicle: d.vehicleId, category: d.category,
     issue: d.issue, address: d.address, location: { type: 'Point', coordinates: [d.lng, d.lat] }, expiresAt: new Date(Date.now() + 10 * 60 * 1000),
-    history: [{ status: 'pending', at: new Date() }] });
-  await notify(mech.user, 'new_request', 'Naya roadside request aaya hai', b.id);
+    history: [{ status: 'pending', at: new Date() }] }).catch((e) => {
+      if (e.code === 11000) throw new ApiError(409, 'You already have an active booking', 'ACTIVE_BOOKING');
+      throw e;
+    });
+  await notify(mech.user, 'new_request', 'You have a new roadside request', b.id);
   emitToUser(mech.user, 'booking:update', { id: b.id, status: 'pending' });
   res.status(201); out(res, await load(b.id, req.user.id), req.user._id);
 }

@@ -40,7 +40,7 @@ export const listQuerySchema = z.object({
 // Phase 5
 const oid = z.string().regex(/^[a-f\d]{24}$/i, 'Invalid id');
 export const requestSchema = z.object({ mechanicId: oid, vehicleId: oid.optional(), category: z.string().trim().max(50).optional(),
-  issue: z.string().trim().min(5, 'Problem thodi detail me likho').max(500), lat, lng, address: z.string().trim().max(200).optional() }).strict();
+  issue: z.string().trim().min(5, 'Please describe the problem in a little more detail').max(500), lat, lng, address: z.string().trim().max(200).optional() }).strict();
 export const statusSchema = z.object({ status: z.enum(['on_the_way', 'arrived', 'in_progress', 'completed']) }).strict();
 export const bookingListSchema = z.object({ page: z.coerce.number().int().min(1).default(1), limit: z.coerce.number().int().min(1).max(50).default(20),
   status: z.enum(['pending', 'accepted', 'rejected', 'on_the_way', 'arrived', 'in_progress', 'completed', 'cancelled', 'expired', 'disputed']).optional() });

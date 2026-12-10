@@ -11,6 +11,8 @@ import * as notif from '../controllers/notifications.js';
 import { authenticate, requireRole } from '../middleware/auth.js';
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: true, legacyHeaders: false });
+// Refresh runs on every page load, so it needs its own, larger limit.
+const refreshLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 300, standardHeaders: true, legacyHeaders: false });
 const staff = requireRole('admin', 'super_admin');
 const customer = [authenticate, requireRole('customer')];
 const mechanic = [authenticate, requireRole('mechanic')];
@@ -19,7 +21,7 @@ const r = Router();
 
 r.post('/auth/register', authLimiter, wrap(auth.register));
 r.post('/auth/login', authLimiter, wrap(auth.login));
-r.post('/auth/refresh', authLimiter, wrap(auth.refresh));
+r.post('/auth/refresh', refreshLimiter, wrap(auth.refresh));
 r.post('/auth/logout', wrap(auth.logout));
 r.get('/auth/me', authenticate, auth.me);
 

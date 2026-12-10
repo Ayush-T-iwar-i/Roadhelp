@@ -7,7 +7,7 @@ export function errorHandler(err, _req, res, _next) {
       errors: err.issues.map((i) => ({ field: i.path.join('.'), message: i.message })) });
   }
   if (err.name === 'CastError') return res.status(400).json({ success: false, code: 'BAD_ID', message: 'Invalid id' });
-  if (err.code === 11000) return res.status(409).json({ success: false, code: 'DUPLICATE', message: 'Already exists (e.g. aapki ek booking pehle se active hai)' });
+  if (err.code === 11000) return res.status(409).json({ success: false, code: 'DUPLICATE', message: 'This record already exists' });
   const status = err.status || 500;
   if (status >= 500) console.error(JSON.stringify({ level: 'error', msg: err.message, stack: err.stack }));
   res.status(status).json({ success: false, code: err.code || 'ERROR', message: status >= 500 ? 'Something went wrong. Please try again.' : err.message });

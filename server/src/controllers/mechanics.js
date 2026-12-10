@@ -1,7 +1,8 @@
 import { MechanicProfile } from '../models/MechanicProfile.js';
+import { Booking, LIVE } from '../models/Booking.js';
 import { ApiError } from '../utils/ApiError.js';
 import { assertCategories } from '../utils/categories.js';
-import { clampRadiusKm, roundCoord } from '../utils/geo.js';
+import { clampRadiusKm, distanceKm, roundCoord } from '../utils/geo.js';
 import { mechanicProfileSchema, locationSchema, availabilitySchema, nearbyQuerySchema } from '../validators/index.js';
 const STALE_MS = 5 * 60 * 1000, MIN_UPDATE_MS = 2000;
 export async function createProfile(req, res) {
@@ -32,12 +33,16 @@ export async function nearby(req, res) {
   const match = { isVerified: true, isOnline: true, isAvailable: true, locationUpdatedAt: { $gte: new Date(Date.now() - STALE_MS) } };
   if (q.category) match.categories = q.category;
   if (q.vehicleType) match.vehicleTypes = q.vehicleType;
+  match.user = { $nin: await Booking.distinct('mechanicUser', { status: { $in: LIVE } }) }; // hide busy mechanics
   const rows = await MechanicProfile.aggregate([
-    { $geoNear: { near: { type: 'Point', coordinates: [q.lng, q.lat] }, distanceField: 'distM', maxDistance: radiusKm * 1000, spherical: true, query: match } },
+    { $geoNear: { near: { type: 'Point', coordinates: [q.lng, q.lat] }, distanceField: 'distM', maxDistance: radiusKm * 1000 + 200, spherical: true, query: match } },
     { $limit: 50 },
   ]);
-  const data = rows.map((r) => ({ id: r._id, businessName: r.businessName, categories: r.categories, baseCharge: r.baseCharge,
-    ratingAvg: r.ratingAvg, ratingCount: r.ratingCount, distanceKm: Math.round(r.distM / 10) / 100,
-    approxLocation: { lat: roundCoord(r.location.coordinates[1]), lng: roundCoord(r.location.coordinates[0]) } }));
+  // Distance and range use the rounded position only, so the exact position cannot be worked out.
+  const data = rows.map((r) => {
+    const approxLocation = { lat: roundCoord(r.location.coordinates[1]), lng: roundCoord(r.location.coordinates[0]) };
+    return { id: r._id, businessName: r.businessName, categories: r.categories, baseCharge: r.baseCharge, ratingAvg: r.ratingAvg,
+      ratingCount: r.ratingCount, distanceKm: Math.round(distanceKm(q.lat, q.lng, approxLocation.lat, approxLocation.lng) * 10) / 10, approxLocation };
+  }).filter((m) => m.distanceKm <= radiusKm).sort((a, b) => a.distanceKm - b.distanceKm);
   res.json({ success: true, data: { radiusKm, count: data.length, mechanics: data } });
 }
