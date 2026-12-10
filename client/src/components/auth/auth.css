@@ -1,0 +1,17 @@
+.scene { background: linear-gradient(180deg, #dcefe4 0%, #f3f8ee 70%, #f3f8ee 100%); }
+.dark .scene { background: linear-gradient(180deg, #16261d 0%, #232a23 100%); }
+.road { position: absolute; inset: auto 0 0 0; height: 72px; background: #3d433e; border-top: 4px solid #8a9285; }
+.road::after { content: ""; position: absolute; left: 0; right: 0; top: 34px; height: 5px;
+  background: repeating-linear-gradient(90deg, #f6e7a8 0 36px, transparent 36px 72px); animation: road-move .5s linear infinite; }
+.track { position: absolute; left: 0; right: 0; bottom: 34px; display: flex; align-items: flex-end; justify-content: center; gap: 12px;
+  animation: drive-in 1.8s cubic-bezier(.2, .7, .3, 1) both; }
+.track.leaving { animation: drive-out .9s cubic-bezier(.5, 0, .9, .5) forwards; }
+.body-bob { animation: bob .45s ease-in-out infinite alternate; }
+.wheel { transform-box: fill-box; transform-origin: center; animation: spin .6s linear infinite; }
+@keyframes road-move { to { background-position-x: 72px; } }
+@keyframes drive-in { from { transform: translateX(100%); } to { transform: translateX(0); } }
+@keyframes drive-out { from { transform: translateX(0); } to { transform: translateX(-100%); } }
+@keyframes spin { to { transform: rotate(-360deg); } }
+@keyframes bob { to { transform: translateY(-2px); } }
+@media (prefers-reduced-motion: reduce) { .road::after, .track, .track.leaving, .body-bob, .wheel { animation: none; } }
+.auth-side { background-image: radial-gradient(rgba(63, 143, 95, .13) 1px, transparent 1px); background-size: 22px 22px; }

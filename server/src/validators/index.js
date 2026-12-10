@@ -7,6 +7,7 @@ export const registerSchema = z.object({
   role: z.enum(['customer', 'mechanic']).default('customer'), // admin roles can never self-register
 }).strict();
 export const loginSchema = z.object({ email: z.string().trim().toLowerCase().email(), password: z.string().min(1).max(72) }).strict();
+export const verifyEmailSchema = loginSchema.extend({ code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code') });
 export const mechanicProfileSchema = z.object({
   businessName: z.string().trim().min(2).max(120), categories: z.array(z.string().trim().max(50)).max(15).default([]),
   vehicleTypes: z.array(z.enum(['motorcycle', 'scooter', 'car', 'suv', 'commercial', 'other'])).default([]),

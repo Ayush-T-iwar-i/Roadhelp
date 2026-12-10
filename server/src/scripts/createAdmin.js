@@ -10,6 +10,6 @@ if (!email || !password || password.length < 8 || !['admin', 'super_admin'].incl
 }
 await connectDb();
 await User.updateOne({ email: email.toLowerCase() },
-  { $set: { name, role, status: 'active', passwordHash: await bcrypt.hash(password, 12) } }, { upsert: true });
+  { $set: { name, role, status: 'active', emailVerified: true, passwordHash: await bcrypt.hash(password, 12) } }, { upsert: true });
 console.log(`${role} ready: ${email}`);
 await mongoose.disconnect();

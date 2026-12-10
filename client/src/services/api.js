@@ -22,6 +22,7 @@ api.interceptors.response.use((r) => r, async (err) => {
 export const errMsg = (e) => {
   const r = e.response;
   if (!r) return t('err.NETWORK');
+  if (r.data?.code === 'MAIL_FAILED') return t('err.MAIL_FAILED');
   if (r.status >= 500) return t('err.SERVER');
   if (r.status === 429) return t('err.THROTTLED');
   const key = `err.${r.data?.code}`;

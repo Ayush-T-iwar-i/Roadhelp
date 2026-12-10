@@ -21,10 +21,13 @@ export function AuthProvider({ children }) {
     s.on('notification', h);
     return () => { s.off('notification', h); };
   }, [user?.id]); // eslint-disable-line
-  const authenticate = async (path, body) => {
+  // beforeEnter runs after the server says yes and before the app switches pages (used for the drive-away animation).
+  const authenticate = async (path, body, beforeEnter) => {
     const { data } = await api.post(path, body);
+    await beforeEnter?.();
     setToken(data.data.accessToken); setUser(data.data.user); return data.data.user;
   };
   const logout = async () => { try { await api.post('/auth/logout'); } finally { setToken(null); setUser(null); } };
-  return <Ctx.Provider value={{ user, loading, login: (b) => authenticate('/auth/login', b), register: (b) => authenticate('/auth/register', b), logout }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ user, loading, login: (b, before) => authenticate('/auth/login', b, before), verifyEmail: (b, before) => authenticate('/auth/verify-email', b, before),
+    register: (b) => api.post('/auth/register', b), resendCode: (b) => api.post('/auth/resend-code', b), logout }}>{children}</Ctx.Provider>;
 }

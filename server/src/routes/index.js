@@ -21,6 +21,8 @@ const r = Router();
 
 r.post('/auth/register', authLimiter, wrap(auth.register));
 r.post('/auth/login', authLimiter, wrap(auth.login));
+r.post('/auth/verify-email', authLimiter, wrap(auth.verifyEmail));
+r.post('/auth/resend-code', authLimiter, wrap(auth.resendCode));
 r.post('/auth/refresh', refreshLimiter, wrap(auth.refresh));
 r.post('/auth/logout', wrap(auth.logout));
 r.get('/auth/me', authenticate, auth.me);
