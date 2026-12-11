@@ -18,9 +18,13 @@ export function AuthProvider({ children }) {
     if (!user) { closeSocket(); return undefined; }
     const s = getSocket(); s.connect();
     const h = (n) => window.dispatchEvent(new CustomEvent('rr:toast', { detail: has(`notif.${n.type}`) ? t(`notif.${n.type}`) : n.message }));
-    s.on('notification', h);
-    return () => { s.off('notification', h); };
-  }, [user?.id]); // eslint-disable-line
+    const onChat = (p) => {
+      // No pop-up for your own message, or when that chat is already on screen.
+      if (p.message.sender !== user._id && window.location.pathname !== `/booking/${p.bookingId}`) window.dispatchEvent(new CustomEvent('rr:toast', { detail: `${t('newMessage')}: ${p.message.text.slice(0, 60)}` }));
+    };
+    s.on('notification', h); s.on('chat:message', onChat);
+    return () => { s.off('notification', h); s.off('chat:message', onChat); };
+  }, [user?._id]); // eslint-disable-line
   // beforeEnter runs after the server says yes and before the app switches pages (used for the drive-away animation).
   const authenticate = async (path, body, beforeEnter) => {
     const { data } = await api.post(path, body);
@@ -28,6 +32,6 @@ export function AuthProvider({ children }) {
     setToken(data.data.accessToken); setUser(data.data.user); return data.data.user;
   };
   const logout = async () => { try { await api.post('/auth/logout'); } finally { setToken(null); setUser(null); } };
-  return <Ctx.Provider value={{ user, loading, login: (b, before) => authenticate('/auth/login', b, before), verifyEmail: (b, before) => authenticate('/auth/verify-email', b, before),
+  return <Ctx.Provider value={{ user, setUser, loading, login: (b, before) => authenticate('/auth/login', b, before), verifyEmail: (b, before) => authenticate('/auth/verify-email', b, before),
     register: (b) => api.post('/auth/register', b), resendCode: (b) => api.post('/auth/resend-code', b), logout }}>{children}</Ctx.Provider>;
 }

@@ -5,6 +5,10 @@ export async function list(req, res) {
     Notification.countDocuments({ user: req.user._id, readAt: null })]);
   res.json({ success: true, data: { items, unread } });
 }
+export async function markAllRead(req, res) {
+  await Notification.updateMany({ user: req.user._id, readAt: null }, { readAt: new Date() });
+  res.json({ success: true });
+}
 export async function markRead(req, res) {
   const n = await Notification.findOneAndUpdate({ _id: req.params.id, user: req.user._id }, { readAt: new Date() }, { new: true });
   if (!n) throw new ApiError(404, 'Notification not found');

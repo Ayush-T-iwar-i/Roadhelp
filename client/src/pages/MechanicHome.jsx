@@ -1,69 +1,70 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import api, { errMsg } from '../services/api';
+import { useAuth } from '../context/AuthContext';
 import TopBar from '../components/TopBar';
+import Overview from '../components/mechanic/Overview';
+import ProfileForm from '../components/mechanic/ProfileForm';
+import Photos from '../components/mechanic/Photos';
+import Account from '../components/mechanic/Account';
 import { useLang } from '../i18n';
-import { catName } from '../i18n';
-const VEHICLES = ['motorcycle', 'scooter', 'car', 'suv', 'commercial', 'other'];
-const inp = 'input';
 
 export default function MechanicHome() {
   const { t } = useLang();
+  const { user } = useAuth();
   const [profile, setProfile] = useState(undefined);
-  const [categories, setCategories] = useState([]);
-  const [err, setErr] = useState('');
-  const [note, setNote] = useState('');
-  const [form, setForm] = useState({ businessName: '', baseCharge: 0, categories: [], vehicleTypes: [] });
-  const toggle = (k, v) => setForm((f) => ({ ...f, [k]: f[k].includes(v) ? f[k].filter((x) => x !== v) : [...f[k], v] }));
+  const [photos, setPhotos] = useState({});
+  const [tab, setTab] = useState('home');
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    api.get('/categories').then((r) => setCategories(r.data.data.categories)).catch(() => {});
     api.get('/mechanics/dashboard').then((r) => setProfile(r.data.data.profile))
-      .catch((e) => { if (e.response?.status === 404) setProfile(null); else { setErr(errMsg(e)); setProfile(null); } });
+      .catch((e) => { if (e.response?.status !== 404) setError(errMsg(e)); setProfile(null); });
+    api.get('/mechanics/photos').then((r) => setPhotos(r.data.data)).catch(() => {});
   }, []);
 
-  const create = async (e) => {
-    e.preventDefault(); setErr('');
-    try { const r = await api.post('/mechanics/profile', { ...form, baseCharge: Number(form.baseCharge) }); setProfile(r.data.data.profile); } catch (x) { setErr(errMsg(x)); }
+  const setOnline = async () => {
+    setError('');
+    try {
+      const r = await api.patch('/mechanics/availability', { isOnline: !profile.isOnline });
+      setProfile(r.data.data.profile);
+      if (r.data.data.profile.isOnline) {
+        navigator.geolocation?.getCurrentPosition(
+          (p) => api.patch('/mechanics/location', { lat: p.coords.latitude, lng: p.coords.longitude }).catch((e) => setError(errMsg(e))),
+          () => setError(t('gpsDenied')), { enableHighAccuracy: true, timeout: 10000 });
+      }
+    } catch (e) { setError(errMsg(e)); }
   };
-  const sendLocation = useCallback(() => {
-    if (!navigator.geolocation) { setErr(t('gpsUnsupported')); return; }
-    navigator.geolocation.getCurrentPosition(
-      async (p) => { try { await api.patch('/mechanics/location', { lat: p.coords.latitude, lng: p.coords.longitude }); setNote(new Date().toLocaleTimeString()); setErr(''); } catch (x) { setErr(errMsg(x)); } },
-      () => setErr(t('gpsDenied')), { enableHighAccuracy: true, timeout: 10000 });
-  }, [t]);
-  const setOnline = async (isOnline) => {
-    try { const r = await api.patch('/mechanics/availability', { isOnline }); setProfile(r.data.data.profile); setErr(''); if (isOnline) sendLocation(); } catch (x) { setErr(errMsg(x)); }
-  };
+
   if (profile === undefined) return <main className="p-6">{t('loading')}</main>;
+  const checks = profile ? [profile.businessName, profile.categories?.length, profile.vehicleTypes?.length, profile.baseCharge > 0, user.phone,
+    profile.hours?.open, profile.shopAddress, profile.shopLocation?.lat, photos.selfie, photos.shop] : [];
+  const percent = checks.length ? Math.round((checks.filter(Boolean).length / checks.length) * 100) : 0;
+
   return (
-    <main className="mx-auto max-w-xl space-y-4 p-4">
-      <TopBar title={t('myShop')} />
-      {err && <p role="alert" className="text-sm text-red-600">{err}</p>}
-      {profile ? (
-        <section className="card space-y-3">
-          <h2 className="text-lg font-semibold">{profile.businessName}</h2>
-          <p className="text-sm">{t('verificationLabel')}: <b className={profile.isVerified ? 'text-green-600' : 'text-amber-600'}>{profile.isVerified ? t('verified') : t('awaiting')}</b></p>
-          <p className="text-sm">{t('status')}: <b>{profile.isOnline ? t('online') : t('offline')}</b></p>
-          <div className="flex flex-wrap gap-2">
-            <button onClick={() => setOnline(!profile.isOnline)} className={`btn ${profile.isOnline ? 'btn-muted' : 'btn-primary'}`}>{profile.isOnline ? t('goOffline') : t('goOnline')}</button>
-            {profile.isOnline && <button onClick={sendLocation} className="btn btn-muted">{t('updateLocation')}</button>}
-          </div>
-          {note && <p className="text-xs text-slate-500">{t('locationUpdated', { time: note })}</p>}
-          {!profile.isVerified && <p className="text-xs text-amber-600">{t('awaiting')}</p>}
-          <p className="text-xs text-slate-500">{t('keepOpen')}</p>
-        </section>
-      ) : (
-        <form onSubmit={create} className="card space-y-3">
-          <h2 className="font-semibold">{t('createProfile')}</h2>
-          <input required minLength={2} className={inp} placeholder={t('businessName')} value={form.businessName} onChange={(e) => setForm({ ...form, businessName: e.target.value })} />
-          <input type="number" min="0" className={inp} placeholder={t('baseCharge')} value={form.baseCharge} onChange={(e) => setForm({ ...form, baseCharge: e.target.value })} />
-          <fieldset><legend className="text-sm font-medium">{t('services')}</legend><div className="mt-1 flex flex-wrap gap-2 text-sm">
-            {categories.map((c) => <label key={c._id}><input type="checkbox" checked={form.categories.includes(c.slug)} onChange={() => toggle('categories', c.slug)} /> {catName(c.slug, c.name)}</label>)}</div>
-            {categories.length === 0 && <p className="text-xs text-amber-600">{t('seedHint')}</p>}</fieldset>
-          <fieldset><legend className="text-sm font-medium">{t('vehicles')}</legend><div className="mt-1 flex flex-wrap gap-2 text-sm">
-            {VEHICLES.map((v) => <label key={v}><input type="checkbox" checked={form.vehicleTypes.includes(v)} onChange={() => toggle('vehicleTypes', v)} /> {t(`veh.${v}`)}</label>)}</div></fieldset>
-          <button className="btn btn-primary w-full">{t('create')}</button>
-        </form>
+    <main className="mx-auto max-w-4xl space-y-4 p-4">
+      <TopBar title={t('hello', { name: user.name })} />
+      {error && <p role="alert" className="error">{error}</p>}
+      {!profile ? <><h2 className="font-semibold">{t('createProfile')}</h2><ProfileForm onSaved={(p) => { setProfile(p); setTab('profile'); }} /></> : (
+        <>
+          <section className="card flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              {photos.selfie && <img src={photos.selfie} alt="" className="size-14 rounded-full object-cover" />}
+              <div><h2 className="font-semibold">{profile.businessName}</h2>
+                <p className="text-xs">{profile.isVerified ? <span className="text-brand-600">✓ {t('verified')}</span> : <span className="text-amber-600">{t('awaiting')}</span>}</p></div>
+            </div>
+            <button onClick={setOnline} className={`btn ${profile.isOnline ? 'btn-primary' : 'btn-muted'}`}><span className={`size-2.5 rounded-full ${profile.isOnline ? 'bg-white' : 'bg-slate-400'}`} />{profile.isOnline ? `${t('online')} · ${t('goOffline')}` : t('goOnline')}</button>
+          </section>
+          {percent < 100 && (
+            <section className="card space-y-2">
+              <div className="flex items-center justify-between gap-2 text-sm"><b>{t('complete', { n: percent })}</b><button onClick={() => setTab('profile')} className="btn btn-primary !py-1.5">{t('completeNow')}</button></div>
+              <div className="h-2 rounded-full bg-slate-200 dark:bg-slate-700"><div className="h-2 rounded-full bg-brand-600" style={{ width: `${percent}%` }} /></div>
+            </section>
+          )}
+          <div className="flex gap-2">{['home', 'profile', 'account'].map((k) => <button key={k} onClick={() => setTab(k)} aria-pressed={tab === k} className={`btn flex-1 ${tab === k ? 'btn-primary' : 'btn-muted'}`}>{t(`tab.${k}`)}</button>)}</div>
+          {tab === 'home' && <Overview profile={profile} />}
+          {tab === 'profile' && <><Photos photos={photos} onSaved={setPhotos} /><ProfileForm profile={profile} onSaved={setProfile} /></>}
+          {tab === 'account' && <Account profile={profile} onSaved={setProfile} />}
+        </>
       )}
     </main>
   );

@@ -27,6 +27,8 @@ const s = new mongoose.Schema({
     default: 'pending', index: true,
   },
   expiresAt: { type: Date, required: true },
+  amount: { type: Number, min: 0 }, // what the mechanic collected
+  review: { rating: { type: Number, min: 1, max: 5 }, comment: { type: String, maxlength: 300 }, at: Date },
   history: [{ _id: false, status: String, at: Date }],
 }, { timestamps: true });
 

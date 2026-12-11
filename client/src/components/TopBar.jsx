@@ -10,7 +10,9 @@ export default function TopBar({ title }) {
   return (
     <header className="space-y-3">
       <nav className="card flex flex-wrap items-center gap-2 !p-2 text-sm">
-        <span className="px-2 text-base font-bold text-brand-600">RoadRescue</span>
+        
+<img src="/roa"alt="Road-Help"className="h-10 w-auto object-contain"/>
+
         <NavLink to="/" end className={link}>{t('home')}</NavLink>
         {user?.role === 'customer' && <NavLink to="/find" className={link}>{t('findHelp')}</NavLink>}
         {user?.role === 'mechanic' && <NavLink to="/mechanic" className={link}>{t('myShop')}</NavLink>}

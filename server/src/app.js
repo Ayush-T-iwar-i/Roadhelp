@@ -11,6 +11,8 @@ const app = express();
 app.disable('x-powered-by');
 app.use(helmet());
 app.use(cors({ origin: (o, cb) => cb(null, !o || env.origins.includes(o)), credentials: true }));
+// Photo uploads need a bigger body; this must come before the general parser.
+app.use('/api/v1/mechanics/photos', express.json({ limit: '600kb' }));
 app.use(express.json({ limit: '100kb' }));
 app.use(cookieParser());
 if (env.nodeEnv !== 'test') app.use(morgan(env.nodeEnv === 'production' ? 'combined' : 'dev'));

@@ -17,7 +17,7 @@ function Picker({ onPick }) {
   useMapEvents({ click: (e) => onPick?.({ lat: e.latlng.lat, lng: e.latlng.lng }) });
   return null;
 }
-export default function MapView({ center, radiusKm = 2, mechanics = [], live = null, showRadius = true, onPick, visible = true }) {
+export default function MapView({ center, radiusKm = 2, mechanics = [], live = null, showRadius = true, onPick, selectedId, onSelect, visible = true }) {
   const { t } = useLang();
   return (
     <MapContainer center={center ? [center.lat, center.lng] : [22.5, 79]} zoom={center ? 14 : 5} className="z-0 h-80 w-full rounded-xl md:h-[30rem]">
@@ -30,7 +30,8 @@ export default function MapView({ center, radiusKm = 2, mechanics = [], live = n
       </>)}
       {live && <CircleMarker center={[live.lat, live.lng]} radius={10} pathOptions={{ color: '#fff', weight: 2, fillColor: '#16a34a', fillOpacity: 1 }}><Popup>{t('mechLive')}</Popup></CircleMarker>}
       {mechanics.map((m) => (
-        <CircleMarker key={m.id} center={[m.approxLocation.lat, m.approxLocation.lng]} radius={9} pathOptions={{ color: '#fff', weight: 2, fillColor: '#ea580c', fillOpacity: 1 }}>
+        <CircleMarker key={m.id} center={[m.approxLocation.lat, m.approxLocation.lng]} radius={m.id === selectedId ? 13 : 9} bubblingMouseEvents={false}
+          eventHandlers={{ click: () => onSelect?.(m.id) }} pathOptions={{ color: '#fff', weight: 2, fillColor: m.id === selectedId ? '#c2410c' : '#ea580c', fillOpacity: 1 }}>
           <Popup><b>{m.businessName}</b><br />{t('away', { n: m.distanceKm })}<br />{m.ratingCount ? `★ ${m.ratingAvg.toFixed(1)} (${m.ratingCount})` : t('noReviews')}<br />{t('from', { n: m.baseCharge })}</Popup>
         </CircleMarker>
       ))}

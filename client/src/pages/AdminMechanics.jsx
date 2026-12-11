@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import api, { errMsg } from '../services/api';
 import TopBar from '../components/TopBar';
+import ShopInfo from '../components/mechanic/ShopInfo';
 import { useLang } from '../i18n';
 import { catName } from '../i18n';
 export default function AdminMechanics() {
@@ -20,7 +21,7 @@ export default function AdminMechanics() {
       {items.length === 0 && <p className="empty">{t('noMechanics')}</p>}
       {items.map((m) => (
         <div key={m._id} className="card flex items-center justify-between gap-2 text-sm">
-          <div><b>{m.businessName}</b><br />{m.user?.name} · {m.user?.email}<br /><span className="text-xs text-slate-500">{m.categories.map((c) => catName(c)).join(', ') || t('noCategories')}</span></div>
+          <div><b>{m.businessName}</b><br />{m.user?.name} · {m.user?.email}<br /><span className="text-xs text-slate-500">{m.categories.map((c) => catName(c)).join(', ') || t('noCategories')}</span><ShopInfo mechanic={{ ...m, id: m._id }} /></div>
           <button onClick={() => verify(m._id, !m.isVerified)} className={`btn ${m.isVerified ? 'btn-muted' : 'btn-primary'}`}>{m.isVerified ? t('unverify') : t('verify')}</button>
         </div>))}
     </main>

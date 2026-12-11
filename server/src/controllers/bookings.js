@@ -6,9 +6,9 @@ import { distanceKm, RADIUS, roundCoord } from '../utils/geo.js';
 import { notify } from '../services/notify.js';
 import { expirePending } from '../services/expiry.js';
 import { emitToUser } from '../sockets/io.js';
-import { requestSchema, statusSchema, bookingListSchema } from '../validators/index.js';
+import { requestSchema, statusSchema, bookingListSchema, reviewSchema } from '../validators/index.js';
 
-const POPULATE = [{ path: 'customer', select: 'name phone' }, { path: 'mechanicUser', select: 'name phone' }, { path: 'mechanic', select: 'businessName' }];
+const POPULATE = [{ path: 'customer', select: 'name phone' }, { path: 'mechanicUser', select: 'name phone' }, { path: 'mechanic', select: 'businessName' }, { path: 'vehicle', select: 'type manufacturer model registrationNumber fuelType' }];
 const MSG = { accepted: 'The mechanic accepted your request', rejected: 'The mechanic rejected your request', cancelled: 'The booking was cancelled',
   on_the_way: 'The mechanic is on the way', arrived: 'The mechanic has arrived', in_progress: 'The service has started', completed: 'The service is complete' };
 
@@ -17,8 +17,14 @@ function view(b, uid) {
   const isMech = b.mechanicUser._id.equals(uid);
   const live = LIVE.includes(b.status);
   const [lng, lat] = b.location.coordinates;
-  const o = { id: b.id, status: b.status, issue: b.issue, category: b.category, address: b.address, expiresAt: b.expiresAt,
+  const o = { id: b.id, status: b.status, issue: b.issue, category: b.category, ...((!isMech || live) && { address: b.address }), expiresAt: b.expiresAt,
     createdAt: b.createdAt, businessName: b.mechanic?.businessName };
+  if (b.amount != null) o.amount = b.amount;
+  if (b.review?.rating) o.review = { rating: b.review.rating, comment: b.review.comment };
+  if (b.vehicle) {
+    const v = b.vehicle; // the registration number is shared only while the job is live
+    o.vehicle = { type: v.type, manufacturer: v.manufacturer, model: v.model, fuelType: v.fuelType, ...((!isMech || live) && { registrationNumber: v.registrationNumber }) };
+  }
   if (isMech) {
     o.customer = { name: b.customer.name, ...(live && { phone: b.customer.phone }) };
     o.location = live ? { lat, lng } : { lat: roundCoord(lat), lng: roundCoord(lng) };
@@ -32,11 +38,11 @@ const party = (id) => ({ $or: [{ customer: id }, { mechanicUser: id }] });
 const load = (id, uid) => Booking.findOne({ _id: id, ...party(uid) }).populate(POPULATE);
 
 // Atomic transition: the DB update itself checks the current status, so two actors can never both succeed.
-async function move(id, partyFilter, to, actorId, extraWhere = {}) {
+async function move(id, partyFilter, to, actorId, extraWhere = {}, extraSet = {}) {
   let b;
   try {
     b = await Booking.findOneAndUpdate({ _id: id, ...partyFilter, ...extraWhere, status: { $in: statesBefore(to) } },
-      { $set: { status: to }, $push: { history: { status: to, at: new Date() } } }, { new: true }).populate(POPULATE);
+      { $set: { status: to, ...extraSet }, $push: { history: { status: to, at: new Date() } } }, { new: true }).populate(POPULATE);
   } catch (e) {
     if (e.code === 11000) throw new ApiError(409, 'Finish your current job before accepting another', 'MECHANIC_BUSY');
     throw e;
@@ -55,7 +61,7 @@ const out = (res, b, uid) => res.json({ success: true, data: { booking: view(b, 
 export async function create(req, res) {
   const d = requestSchema.parse(req.body);
   await expirePending({ customer: req.user._id });
-  const mech = await MechanicProfile.findOne({ _id: d.mechanicId, isVerified: true, isOnline: true, isAvailable: true });
+  const mech = await MechanicProfile.findOne({ _id: d.mechanicId, isVerified: true, isOnline: true, isAvailable: true, isActive: { $ne: false } });
   if (!mech?.location?.coordinates) throw new ApiError(409, 'This mechanic is not available right now', 'MECHANIC_UNAVAILABLE');
   if (String(mech.user) === req.user.id) throw new ApiError(400, 'You cannot book yourself', 'SELF_BOOKING');
   if (await Booking.exists({ mechanicUser: mech.user, status: { $in: LIVE } })) throw new ApiError(409, 'This mechanic is busy with another job', 'MECHANIC_UNAVAILABLE');
@@ -91,8 +97,19 @@ export const accept = async (req, res) => out(res, await move(req.params.id, { m
 export const reject = async (req, res) => out(res, await move(req.params.id, { mechanicUser: req.user._id }, 'rejected', req.user._id), req.user._id);
 export const cancel = async (req, res) => out(res, await move(req.params.id, party(req.user._id), 'cancelled', req.user._id), req.user._id);
 export async function setStatus(req, res) {
-  const { status } = statusSchema.parse(req.body);
-  out(res, await move(req.params.id, { mechanicUser: req.user._id }, status, req.user._id), req.user._id);
+  const { status, amount } = statusSchema.parse(req.body);
+  out(res, await move(req.params.id, { mechanicUser: req.user._id }, status, req.user._id, {}, status === 'completed' && amount != null ? { amount } : {}), req.user._id);
+}
+export async function review(req, res) {
+  const d = reviewSchema.parse(req.body);
+  // One review per completed booking, enforced by the update filter itself.
+  const b = await Booking.findOneAndUpdate({ _id: req.params.id, customer: req.user._id, status: 'completed', 'review.rating': null },
+    { $set: { review: { ...d, at: new Date() } } }, { new: true });
+  if (!b) throw new ApiError(409, 'This booking cannot be reviewed', 'REVIEW_NOT_ALLOWED');
+  const [stats] = await Booking.aggregate([{ $match: { mechanic: b.mechanic, 'review.rating': { $gte: 1 } } },
+    { $group: { _id: null, avg: { $avg: '$review.rating' }, count: { $sum: 1 } } }]);
+  await MechanicProfile.updateOne({ _id: b.mechanic }, { ratingAvg: stats.avg, ratingCount: stats.count });
+  out(res, await load(b.id, req.user._id), req.user._id);
 }
 export async function tracking(req, res) {
   const b = await Booking.findOne({ _id: req.params.id, ...party(req.user._id) });

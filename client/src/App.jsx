@@ -7,13 +7,15 @@ import FindHelp from './pages/FindHelp';
 import Bookings from './pages/Bookings';
 import BookingDetail from './pages/BookingDetail';
 import MechanicHome from './pages/MechanicHome';
-import AdminMechanics from './pages/AdminMechanics';
+import AdminDashboard from './pages/AdminDashboard';
 import MechanicHeartbeat from './components/MechanicHeartbeat';
+import RequestAlert from './components/mechanic/RequestAlert';
 
 export default function App() {
   return (
     <>
     <MechanicHeartbeat />
+    <RequestAlert />
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
@@ -24,7 +26,7 @@ export default function App() {
         <Route path="/booking/:id" element={<BookingDetail />} />
       </Route>
       <Route element={<ProtectedRoute roles={['mechanic']} />}><Route path="/mechanic" element={<MechanicHome />} /></Route>
-      <Route element={<ProtectedRoute roles={['admin', 'super_admin']} />}><Route path="/admin" element={<AdminMechanics />} /></Route>
+      <Route element={<ProtectedRoute roles={['admin', 'super_admin']} />}><Route path="/admin" element={<AdminDashboard />} /></Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
     </>

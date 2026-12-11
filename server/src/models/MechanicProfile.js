@@ -11,6 +11,10 @@ const schema = new mongoose.Schema({
   ratingAvg: { type: Number, default: 0 }, ratingCount: { type: Number, default: 0 },
   location: { type: { type: String, enum: ['Point'], default: 'Point' }, coordinates: { type: [Number], default: undefined } },
   locationUpdatedAt: Date,
+  shopAddress: { type: String, maxlength: 200 },
+  shopLocation: { lat: Number, lng: Number },
+  hours: { open: String, close: String, offDays: [Number] },
+  isActive: { type: Boolean, default: true }, // false = the mechanic paused the account
 }, { timestamps: true });
 schema.index({ location: '2dsphere' });
 schema.index({ isVerified: 1, isOnline: 1, isAvailable: 1 });

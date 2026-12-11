@@ -6,6 +6,8 @@ import { useAuth } from '../context/AuthContext';
 import MapView from '../components/MapView';
 import StatusBadge from '../components/StatusBadge';
 import TopBar from '../components/TopBar';
+import Review from '../components/Review';
+import Chat from '../components/Chat';
 import { useLang } from '../i18n';
 
 const LIVE = ['accepted', 'on_the_way', 'arrived', 'in_progress'];
@@ -22,6 +24,7 @@ export default function BookingDetail() {
   const [shareErr, setShareErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [amount, setAmount] = useState('');
   const live = !!b && LIVE.includes(b.status);
 
   const load = useCallback(async () => {
@@ -73,6 +76,9 @@ export default function BookingDetail() {
         <p><b>{t(isMech ? 'role.customer' : 'role.mechanic')}:</b> {other?.name}{b.businessName && !isMech ? ` (${b.businessName})` : ''}</p>
         {other?.phone && <p><b>{t('phone')}:</b> <a className="underline" href={`tel:${other.phone}`}>{other.phone}</a></p>}
         <p><b>{t('problem')}:</b> {b.issue}</p>
+        {b.address && <p className="text-slate-500">{b.address}</p>}
+        {b.amount != null && <p><b>{t('amount')}:</b> ₹{b.amount}</p>}
+        {b.vehicle && <p><b>{t(`veh.${b.vehicle.type}`)}:</b> {b.vehicle.manufacturer} {b.vehicle.model} {b.vehicle.registrationNumber || ''}</p>}
         {isMech && b.status === 'pending' && <p className="text-xs text-amber-600">{t('exactAfterAccept')}</p>}
         {isMech && live && <a className="link inline-block" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/dir/?api=1&destination=${b.location.lat},${b.location.lng}`}>{t('navigate')}</a>}
       </section>
@@ -80,18 +86,20 @@ export default function BookingDetail() {
       {shareErr && <p role="alert" className="text-sm text-red-600">{t(shareErr)}</p>}
       {live && !isMech && !mech && <p className="text-sm">{t('waitingLive')}</p>}
       {live && mech?.at && <p className="text-xs text-slate-500">{t('lastUpdate', { time: new Date(mech.at).toLocaleTimeString() })}</p>}
+      <Chat bookingId={id} live={live} />
       <MapView center={b.location} mechanics={[]} live={live ? mech : null} showRadius={false} />
       <div className="flex flex-wrap gap-2">
         {isMech && b.status === 'pending' && (<>
           <button disabled={busy} onClick={() => act(() => api.post(`/requests/${id}/accept`))} className="btn btn-primary">{t('accept')}</button>
           <button disabled={busy} onClick={() => act(() => api.post(`/requests/${id}/reject`))} className="btn btn-muted">{t('reject')}</button></>)}
-        {isMech && NEXT_STEP[b.status] && <button disabled={busy} onClick={() => act(() => api.patch(`/bookings/${id}/status`, { status: NEXT_STEP[b.status] }))} className="btn btn-primary">{t(`step.${NEXT_STEP[b.status]}`)}</button>}
+        {isMech && b.status === 'in_progress' && <input type="number" min="0" max="100000" className="input !w-40" placeholder={t('amount')} aria-label={t('amount')} value={amount} onChange={(e) => setAmount(e.target.value)} />}
+        {isMech && NEXT_STEP[b.status] && <button disabled={busy || (b.status === 'in_progress' && amount === '')} onClick={() => act(() => api.patch(`/bookings/${id}/status`, { status: NEXT_STEP[b.status], ...(b.status === 'in_progress' && { amount: Number(amount) }) }))} className="btn btn-primary">{t(`step.${NEXT_STEP[b.status]}`)}</button>}
         {canCancel && !confirmCancel && <button onClick={() => setConfirmCancel(true)} className="btn border border-red-500 text-red-600">{t('cancelBooking')}</button>}
         {confirmCancel && (<span className="flex items-center gap-2 text-sm">{t('confirmCancel')}
           <button disabled={busy} onClick={() => act(() => api.post(`/requests/${id}/cancel`))} className="btn btn-danger">{t('yesCancel')}</button>
           <button onClick={() => setConfirmCancel(false)} className="btn btn-muted">{t('no')}</button></span>)}
       </div>
-      {b.status === 'completed' && <p className="text-sm">{t('doneNote')}</p>}
+      {b.status === 'completed' && <Review booking={b} canReview={!isMech} onSaved={load} />}
     </main>
   );
 }

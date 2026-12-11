@@ -15,6 +15,6 @@ export default function MechanicHeartbeat() {
     beat();
     const timer = setInterval(beat, 60000);
     return () => clearInterval(timer);
-  }, [user?.id, user?.role]);
+  }, [user?._id, user?.role]);
   return null;
 }

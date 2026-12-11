@@ -23,6 +23,7 @@ export async function updateLocation(req, res) {
 }
 export async function updateAvailability(req, res) {
   const d = availabilitySchema.parse(req.body);
+  if (d.isOnline && (await MechanicProfile.exists({ user: req.user.id, isActive: false }))) throw new ApiError(409, 'Activate your account first', 'ACCOUNT_INACTIVE');
   const p = await MechanicProfile.findOneAndUpdate({ user: req.user.id }, d, { new: true });
   if (!p) throw new ApiError(404, 'Create your mechanic profile first');
   res.json({ success: true, data: { profile: p } });
@@ -30,7 +31,7 @@ export async function updateAvailability(req, res) {
 export async function nearby(req, res) {
   const q = nearbyQuerySchema.parse(req.query);
   const radiusKm = clampRadiusKm(q.radiusKm);
-  const match = { isVerified: true, isOnline: true, isAvailable: true, locationUpdatedAt: { $gte: new Date(Date.now() - STALE_MS) } };
+  const match = { isActive: { $ne: false }, isVerified: true, isOnline: true, isAvailable: true, locationUpdatedAt: { $gte: new Date(Date.now() - STALE_MS) } };
   if (q.category) match.categories = q.category;
   if (q.vehicleType) match.vehicleTypes = q.vehicleType;
   match.user = { $nin: await Booking.distinct('mechanicUser', { status: { $in: LIVE } }) }; // hide busy mechanics
@@ -41,7 +42,7 @@ export async function nearby(req, res) {
   // Distance and range use the rounded position only, so the exact position cannot be worked out.
   const data = rows.map((r) => {
     const approxLocation = { lat: roundCoord(r.location.coordinates[1]), lng: roundCoord(r.location.coordinates[0]) };
-    return { id: r._id, businessName: r.businessName, categories: r.categories, baseCharge: r.baseCharge, ratingAvg: r.ratingAvg,
+    return { id: r._id, businessName: r.businessName, categories: r.categories, baseCharge: r.baseCharge, hours: r.hours, shopAddress: r.shopAddress, ratingAvg: r.ratingAvg,
       ratingCount: r.ratingCount, distanceKm: Math.round(distanceKm(q.lat, q.lng, approxLocation.lat, approxLocation.lng) * 10) / 10, approxLocation };
   }).filter((m) => m.distanceKm <= radiusKm).sort((a, b) => a.distanceKm - b.distanceKm);
   res.json({ success: true, data: { radiusKm, count: data.length, mechanics: data } });
